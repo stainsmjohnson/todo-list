@@ -1,95 +1,122 @@
-import Image from "next/image";
+"use client";
+
+import { useMemo, useState } from "react";
 import styles from "./page.module.css";
+import Section from "../components/Section";
+import TodoRow from "../components/TodoRow";
+import TopBar from "../components/TopBar";
+import SearchBar from "../components/SearchBar";
+import Fab from "../components/Fab";
+import { TodoItem, TodoStatus } from "../lib/types";
+import { useTodoStore, type TodoStore } from "../lib/store";
+
+type TodoSection = {
+  key: TodoStatus;
+  title: string;
+  count: number;
+  data: TodoItem[];
+  expanded: boolean;
+};
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol>
-          <li>
-            Get started by editing <code>app/page.tsx</code>.
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [query, setQuery] = useState("");
+  const tasks = useTodoStore((s: TodoStore) => s.tasks);
 
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondary}
-          >
-            Read our docs
-          </a>
+  const filtered = useMemo<TodoItem[]>(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return tasks;
+    return tasks.filter((t: TodoItem) =>
+      [t.title, t.description].some((v) => v.toLowerCase().includes(q))
+    );
+  }, [query, tasks]);
+
+  const groups: TodoSection[] = useMemo(() => {
+    const in_progress = filtered.filter((t: TodoItem) => t.status === "in_progress");
+    const pending = filtered.filter((t: TodoItem) => t.status === "pending");
+    const completed = filtered.filter((t: TodoItem) => t.status === "completed");
+
+
+    return [
+      {
+        key: "in_progress",
+        title: "In Progress",
+        count: in_progress.length,
+        data: in_progress,
+        expanded: in_progress.length !== 0
+      },
+      {
+        key: "pending",
+        title: "Pending",
+        count: pending.length,
+        data: pending,
+        expanded: in_progress.length === 0 && pending.length !== 0
+      },
+      {
+        key: "completed",
+        title: "Completed",
+        count: completed.length,
+        data: completed,
+        expanded: in_progress.length === 0 && pending.length === 0 && completed.length !== 0
+      },
+    ]
+  }, [filtered]);
+
+
+  return (
+    <div className={styles.wrapper}>
+      <TopBar title="TO-DO APP" />
+
+      <main className={styles.content}>
+        <div className={styles.searchContainer}>
+          <SearchBar value={query} onChange={setQuery} placeholder="Search To-Do" ariaLabel="Search To-Do" />
+        </div>
+
+        <div className={styles.scrollArea}>
+          {filtered.length === 0 ? (
+            <div className={styles.emptyState}>
+              {query ? (
+                <>
+                  <div className={styles.emptyIcon}>🔍</div>
+                  <h3 className={styles.emptyTitle}>No tasks found</h3>
+                  <p className={styles.emptyDescription}>
+                    No tasks match your search for "{query}"
+                  </p>
+                  <button 
+                    className={styles.clearButton}
+                    onClick={() => setQuery("")}
+                  >
+                    Clear search
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className={styles.emptyIcon}>📝</div>
+                  <h3 className={styles.emptyTitle}>No tasks yet</h3>
+                  <p className={styles.emptyDescription}>
+                    Get started by creating your first task
+                  </p>
+                </>
+              )}
+            </div>
+          ) : (
+            groups.map((g) => (
+              <Section
+                key={g.key}
+                title={g.title}
+                count={g.count}
+                expanded={g.expanded}
+              >
+                {g.data.map((t) => (
+                  <TodoRow key={t.id} item={t} statusLabel={g.title} statusColor={g.key === "in_progress" ? "#f6a623" : g.key === "pending" ? "#999" : "#2ecc71"} />
+                ))}
+              </Section>
+            ))
+          )}
         </div>
       </main>
-      <footer className={styles.footer}>
-        <a
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+
+      <Fab href="/tasks/add" ariaLabel="Add new to-do">+</Fab>
     </div>
   );
 }
+
